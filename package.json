@@ -14,10 +14,20 @@
 	"license": "Apache-2.0",
 	"scripts": {
 		"start": "node src/send-tokens.js",
-		"test": "mocha --timeout 60000 ./test/*.js"
+		"monitor": "node src/slack-monitor.js",
+		"monitor:check": "node src/slack-monitor.js --check",
+		"panel": "node src/transaction-panel.js",
+		"panel:check": "node src/transaction-panel.js --check",
+		"wallet": "node src/wallet-service.js",
+		"wallet:check": "node src/wallet-service.js --check",
+		"test": "mocha --timeout 60000 ./test/*.js",
+		"test:monitor": "mocha --timeout 10000 ./test/monitor.test.js"
 	},
 	"bin": {
-		"send-tokens": "./src/send-tokens.js"
+		"send-tokens": "./src/send-tokens.js",
+		"send-tokens-slack-monitor": "./src/slack-monitor.js",
+		"send-tokens-transaction-panel": "./src/transaction-panel.js",
+		"send-tokens-wallet-service": "./src/wallet-service.js"
 	},
 	"dependencies": {
 		"bignumber.js": "^9.0.0",
@@ -30,10 +40,11 @@
 		"flex-ether": "^1.6.3",
 		"lodash": "^4.17.15",
 		"mz": "^2.7.0",
-		"prompt": "^1.0.0"
+		"prompt": "^1.0.0",
+		"ws": "^8.21.3"
 	},
 	"devDependencies": {
-		"ganache-cli": "^6.2.5",
+		"ganache-cli": "^6.12.2",
 		"mocha": "^5.2.0"
 	},
 	"keywords": [

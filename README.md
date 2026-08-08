@@ -12,6 +12,219 @@ A simple CLI tool (and library) for sending Ethereum ERC20 tokens using any of t
 For the ether version of this package, check out
 [send-ether](https://github.com/merklejerk/send-ether).
 
+## Slack Socket Mode Block Monitor
+
+The optional Slack monitor watches Ethereum block headers over WebSocket and
+keeps operational commands inside Slack. It is read-only by default and never
+accepts private keys or mnemonics through Slack. An optional, explicitly gated
+transaction-control panel can ask a signer-capable Ethereum RPC to replace a
+pending transaction owned by its configured account.
+
+It can:
+
+- reconnect to Slack and Ethereum WebSockets automatically;
+- alert on native and ERC20 activity for watched public addresses;
+- catch up after short provider disconnects;
+- warn about chain reorganizations;
+- inspect blocks and transaction confirmations from Slack;
+- simulate and review pending transaction speed-up, cancellation, and reroute
+  replacements before a separate confirmation; and
+- optionally post a summary for every block.
+
+### Slack setup
+
+1. Create a Slack app from `slack-app-manifest.yml` and install it to the
+   workspace. If the app already exists, update its manifest so the
+   `/eth-monitor` command and `commands` scope are installed.
+2. Create an app-level token with the `connections:write` scope.
+3. Invite the installed app to the Slack channel that will receive alerts.
+4. Copy `.env.example` to `.env` and fill in the app token, bot token, and an
+   Ethereum WebSocket provider URL. Never commit `.env`.
+5. Validate the configuration and start the monitor. The monitor loads `.env`
+   automatically; existing process environment variables take precedence:
+
+```bash
+npm install
+npm run monitor:check
+npm run monitor
+```
+
+Set `SLACK_CHANNEL_ID` for automatic alerts. If it is empty, the first channel
+that mentions the bot becomes the alert channel for the current process. Direct
+messages also work. `WATCH_ADDRESSES` accepts comma-separated public wallet
+addresses; Slack `watch` and `unwatch` commands persist subsequent changes to
+the ignored `MONITOR_STATE_FILE`.
+
+The Ethereum provider must support WebSocket JSON-RPC, `eth_subscribe`,
+`eth_getBlockByHash`, `eth_getBlockByNumber`, and `eth_getLogs`.
+
+### Slack commands
+
+Run `/eth-monitor <command>`, mention the bot in a channel, or message it
+directly:
+
+```text
+status
+blocks on
+blocks off
+watch 0x...
+unwatch 0x...
+list
+block latest
+block 12345678
+tx 0x...
+help
+```
+
+`tx <hash>` opens a Block Kit transaction panel. Mined transactions are
+immutable and remain inspection-only. For a pending transaction owned by the
+configured signer, authorized users see **Speed up**, **Reroute**, and
+**Cancel transaction** actions. Every action:
+
+1. reuses the original nonce and raises its fee by at least 12.5%;
+2. estimates gas and simulates the replacement;
+3. creates a five-minute plan bound to the initiating Slack user; and
+4. requires a second **Confirm & broadcast** click.
+
+To enable the panel, set these values in the monitor environment:
+
+```bash
+TRANSACTION_CONTROL_ENABLED=true
+TRANSACTION_CONTROL_FROM=0xYourSignerAddress
+TRANSACTION_CONTROL_SLACK_USERS=U01234567,U07654321
+TRANSACTION_PLAN_TTL_SECONDS=300
+```
+
+The Ethereum RPC must manage `TRANSACTION_CONTROL_FROM` and support
+`eth_sendTransaction`; this process does not accept a raw signing key. Use a
+restricted signer/RPC policy that only permits the intended chain and account.
+Replacement is best-effort: the original can still win the race, and broadcast
+does not mean mined. Inspect both hashes until one is included.
+
+### Browser transaction console
+
+For a full operator page, run the standalone browser console. It does not
+appear inside the Blockscout developer dashboard: that site reports PRO API
+usage and billing, while this service controls your configured signer.
+
+Add these values to the gitignored `.env` file:
+
+```bash
+ETHEREUM_WS_URL=wss://your-signer-capable-ethereum-provider
+TRANSACTION_CONTROL_ENABLED=true
+TRANSACTION_CONTROL_FROM=0xYourSignerAddress
+TRANSACTION_PANEL_TOKEN=a-random-secret-with-at-least-32-characters
+TRANSACTION_PANEL_HOST=127.0.0.1
+TRANSACTION_PANEL_PORT=8787
+```
+
+Generate the operator token locally with `openssl rand -hex 32`, then validate
+and start the console:
+
+```bash
+npm run panel:check
+npm run panel
+```
+
+Open `http://127.0.0.1:8787` and enter the operator token. The page provides
+transaction lookup, pending-state and ownership checks, speed-up, cancellation,
+native-ETH reroute, fee review, simulation, expiring plans, and a typed
+`BROADCAST` confirmation. It binds only to loopback. For remote access, keep
+the application on loopback and place an authenticated TLS reverse proxy in
+front of it.
+
+The Blockscout `web3-dev` skill and a `BLOCKSCOUT_PRO_API_KEY` can enrich future
+read-only explorer views, but they are not a signing mechanism and are not
+required for this transaction console.
+
+### Main-wallet deposit and withdrawal service
+
+The optional wallet service tracks confirmed native-ETH and ERC-20 deposits to
+one wallet and provides a guarded API for native-ETH and ERC-20 withdrawals.
+It is testnet-first and is not a replacement for a production custody platform,
+double-entry customer ledger, HSM, policy engine, or independent security
+review.
+
+The service never accepts a raw private key. Its Ethereum WebSocket RPC must
+expose `WALLET_FROM` through `eth_accounts` and sign `eth_sendTransaction`
+requests. Start with a dedicated Sepolia wallet that you control. Do not use a
+third-party builder, exchange, or contract address as `WALLET_FROM`.
+
+Configure the gitignored `.env` file:
+
+```bash
+ETHEREUM_WS_URL=wss://your-sepolia-signer-capable-provider
+WALLET_FROM=0xYourDedicatedSepoliaWallet
+WALLET_OPERATOR_TOKEN=a-random-secret-with-at-least-32-characters
+WALLET_HOST=127.0.0.1
+WALLET_PORT=8788
+WALLET_STATE_FILE=.send-tokens-wallet.json
+WALLET_CONFIRMATIONS=12
+WALLET_POLL_INTERVAL_SECONDS=15
+WALLET_MAX_CATCHUP_BLOCKS=500
+WALLET_ALLOWED_CHAIN_IDS=11155111
+WALLET_ALLOW_MAINNET=false
+WALLET_WITHDRAWAL_ALLOWLIST=0xApprovedDestination
+WALLET_ASSET_LIMITS=native:10000000000000000,0xTokenAddress:1000000
+```
+
+Limits and API amounts use integer raw units: wei for native ETH and the
+token's smallest unit for ERC-20 assets. Generate the operator token locally
+with `openssl rand -hex 32`, then validate and start:
+
+```bash
+npm run wallet:check
+npm run wallet
+```
+
+The API binds to loopback and requires `Authorization: Bearer <token>` on every
+request. In addition to the live WebSocket subscription, the service pulls the
+latest block every `WALLET_POLL_INTERVAL_SECONDS`. Its persisted scan cursor
+resumes missed blocks after a restart in batches of `WALLET_MAX_CATCHUP_BLOCKS`.
+Deposits are idempotent and move from `pending` to `confirmed` only after the
+configured confirmation depth and a canonical successful receipt check:
+
+```bash
+curl -H "Authorization: Bearer $WALLET_OPERATOR_TOKEN" \
+  http://127.0.0.1:8788/api/deposits
+```
+
+Creating a withdrawal only produces a durable plan. `Idempotency-Key` prevents
+the same customer operation from being created twice, destinations must be
+allowlisted, and the amount must be within its asset limit:
+
+```bash
+curl -X POST \
+  -H "Authorization: Bearer $WALLET_OPERATOR_TOKEN" \
+  -H "Idempotency-Key: customer-order-1234" \
+  -H "Content-Type: application/json" \
+  -d '{"to":"0xApprovedDestination","amountRaw":"1000000000000000"}' \
+  http://127.0.0.1:8788/api/withdrawals
+```
+
+For an ERC-20 withdrawal, add `"token":"0xTokenAddress"`. Review the returned
+transaction, then explicitly broadcast the 24-character withdrawal ID:
+
+```bash
+curl -X POST \
+  -H "Authorization: Bearer $WALLET_OPERATOR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"confirmation":"BROADCAST"}' \
+  http://127.0.0.1:8788/api/withdrawals/0123456789abcdef01234567/broadcast
+```
+
+The state file is written atomically with owner-only permissions. Back it up
+securely, reconcile `broadcasting` or `failed` withdrawals manually before any
+retry, and never use this service with real funds until operational controls,
+monitoring, backups, HSM-backed signing, and an external security review are in
+place. Ethereum mainnet is rejected unless chain ID `1` is explicitly listed
+and `WALLET_ALLOW_MAINNET=true` is also set.
+
+`POST_EVERY_BLOCK=false` is the safe default because posting every Ethereum
+block can be noisy. Use `/eth-monitor blocks on` to enable the live all-block
+feed for the current monitor process and `/eth-monitor blocks off` to disable
+it. Wallet activity and warnings are still posted immediately.
+
 
 ### Migrating from 1.x:
 Token amounts are now in **whole** units, by default, which is defined by the number

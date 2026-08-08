@@ -1,0 +1,34 @@
+_metadata:
+  major_version: 1
+display_information:
+  name: Ethereum Block Monitor
+  description: Monitor Ethereum blocks and safely control owned pending transactions from Slack.
+features:
+  slash_commands:
+    - command: /eth-monitor
+      description: Control the Ethereum block monitor.
+      usage_hint: status | blocks on|off | block [number] | tx <hash> | watch <address> | list
+      should_escape: false
+  app_home:
+    messages_tab_enabled: true
+    messages_tab_read_only_enabled: false
+  bot_user:
+    display_name: Ethereum Block Monitor
+    always_online: true
+oauth_config:
+  scopes:
+    bot:
+      - app_mentions:read
+      - chat:write
+      - commands
+      - im:history
+settings:
+  interactivity:
+    is_enabled: true
+  event_subscriptions:
+    bot_events:
+      - app_mention
+      - message.im
+  org_deploy_enabled: false
+  socket_mode_enabled: true
+  token_rotation_enabled: false

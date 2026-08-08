@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Ethereum Transaction Console</title>
+	<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+	<header class="topbar">
+		<div>
+			<p class="eyebrow">SEND TOKENS · OPERATOR</p>
+			<h1>Transaction Console</h1>
+		</div>
+		<div class="status-line">
+			<span id="connection-dot" class="dot offline"></span>
+			<span id="connection-label">Locked</span>
+			<button id="logout" class="quiet hidden" type="button">Lock</button>
+		</div>
+	</header>
+
+	<main>
+		<section id="login-panel" class="card login-card">
+			<div>
+				<p class="eyebrow">SECURE ACCESS</p>
+				<h2>Unlock the operator console</h2>
+				<p class="muted">Enter the panel token configured on this machine. It stays in this browser tab and is never written to the server.</p>
+			</div>
+			<form id="login-form" class="stack">
+				<label for="operator-token">Operator token</label>
+				<input id="operator-token" name="token" type="password" minlength="32" autocomplete="current-password" required>
+				<button class="primary" type="submit">Unlock console</button>
+			</form>
+		</section>
+		<div id="notice" class="notice hidden" role="status"></div>
+
+		<div id="workspace" class="hidden">
+			<section class="summary-grid">
+				<div class="metric card"><span>RPC</span><strong id="rpc-status">Checking</strong></div>
+				<div class="metric card"><span>Chain ID</span><strong id="chain-id">—</strong></div>
+				<div class="metric card"><span>Signer</span><strong id="signer-address">—</strong></div>
+			</section>
+
+			<section class="card search-card">
+				<div>
+					<p class="eyebrow">TRANSACTION LOOKUP</p>
+					<h2>Inspect before you act</h2>
+				</div>
+				<form id="lookup-form" class="lookup-form">
+					<input id="transaction-hash" aria-label="Transaction hash" placeholder="0x transaction hash" pattern="0x[0-9a-fA-F]{64}" required>
+					<button class="primary" type="submit">Inspect</button>
+				</form>
+			</section>
+
+			<section id="transaction-card" class="card hidden">
+				<div class="section-heading">
+					<div><p class="eyebrow">TRANSACTION</p><h2 id="transaction-state">—</h2></div>
+					<span id="state-badge" class="badge">—</span>
+				</div>
+				<dl class="details">
+					<div><dt>Hash</dt><dd id="tx-hash">—</dd></div>
+					<div><dt>From</dt><dd id="tx-from">—</dd></div>
+					<div><dt>To</dt><dd id="tx-to">—</dd></div>
+					<div><dt>Value</dt><dd id="tx-value">—</dd></div>
+					<div><dt>Nonce</dt><dd id="tx-nonce">—</dd></div>
+					<div><dt>Confirmations</dt><dd id="tx-confirmations">—</dd></div>
+				</dl>
+				<div id="transaction-actions" class="actions hidden">
+					<button id="speedup" class="primary" type="button">Speed up</button>
+					<button id="reroute" type="button">Reroute</button>
+					<button id="cancel-transaction" class="danger-outline" type="button">Cancel transaction</button>
+				</div>
+				<p id="transaction-guidance" class="muted"></p>
+			</section>
+
+			<section id="reroute-card" class="card hidden">
+				<div class="section-heading">
+					<div><p class="eyebrow">REROUTE</p><h2>Choose the replacement destination</h2></div>
+					<button id="close-reroute" class="quiet" type="button">Close</button>
+				</div>
+				<p class="warning">Reroute replaces a pending transaction with a native ETH transfer. Contract calldata is deliberately removed.</p>
+				<form id="reroute-form" class="form-grid">
+					<label>New destination<input id="reroute-to" placeholder="0x address" pattern="0x[0-9a-fA-F]{40}" required></label>
+					<label>Value in wei<input id="reroute-value" inputmode="numeric" pattern="[0-9]+" value="0" required></label>
+					<button class="primary" type="submit">Simulate & review</button>
+				</form>
+			</section>
+
+			<section id="plan-card" class="card hidden">
+				<div class="section-heading">
+					<div><p class="eyebrow">REPLACEMENT PLAN</p><h2 id="plan-title">Review</h2></div>
+					<span id="plan-expiry" class="badge warning-badge">—</span>
+				</div>
+				<dl class="details">
+					<div><dt>Action</dt><dd id="plan-action">—</dd></div>
+					<div><dt>Nonce</dt><dd id="plan-nonce">—</dd></div>
+					<div><dt>From</dt><dd id="plan-from">—</dd></div>
+					<div><dt>To</dt><dd id="plan-to">—</dd></div>
+					<div><dt>Value</dt><dd id="plan-value">—</dd></div>
+					<div><dt>Gas limit</dt><dd id="plan-gas">—</dd></div>
+					<div><dt>Fee</dt><dd id="plan-fee">—</dd></div>
+				</dl>
+				<div class="confirmation-box">
+					<label for="broadcast-confirmation">Type <strong>BROADCAST</strong> to enable the final action.</label>
+					<input id="broadcast-confirmation" autocomplete="off" placeholder="BROADCAST">
+				</div>
+				<div class="actions">
+					<button id="broadcast" class="danger" type="button" disabled>Broadcast replacement</button>
+					<button id="discard" type="button">Discard plan</button>
+				</div>
+				<p class="warning">The original transaction may still win the race. Broadcast does not mean mined.</p>
+			</section>
+		</div>
+	</main>
+	<script src="/app.js" defer></script>
+</body>
+</html>
