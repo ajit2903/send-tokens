@@ -12,6 +12,66 @@ A simple CLI tool (and library) for sending Ethereum ERC20 tokens using any of t
 For the ether version of this package, check out
 [send-ether](https://github.com/merklejerk/send-ether).
 
+## Slack Socket Mode Block Monitor
+
+The optional Slack monitor watches Ethereum block headers over WebSocket and
+keeps operational commands inside Slack. It is read-only: it never accepts
+private keys, signs transactions, or sends tokens.
+
+It can:
+
+- reconnect to Slack and Ethereum WebSockets automatically;
+- alert on native and ERC20 activity for watched public addresses;
+- catch up after short provider disconnects;
+- warn about chain reorganizations;
+- inspect blocks and transaction confirmations from Slack; and
+- optionally post a summary for every block.
+
+### Slack setup
+
+1. Create a Slack app from `slack-app-manifest.yml` and install it to the
+   workspace.
+2. Create an app-level token with the `connections:write` scope.
+3. Invite the installed app to the Slack channel that will receive alerts.
+4. Copy `.env.example` to `.env` and fill in the app token, bot token, and an
+   Ethereum WebSocket provider URL. Never commit `.env`.
+5. Load the environment and start the monitor:
+
+```bash
+npm install
+set -a
+. ./.env
+set +a
+npm run monitor
+```
+
+Set `SLACK_CHANNEL_ID` for automatic alerts. If it is empty, the first channel
+that mentions the bot becomes the alert channel for the current process. Direct
+messages also work. `WATCH_ADDRESSES` accepts comma-separated public wallet
+addresses; Slack `watch` and `unwatch` commands persist subsequent changes to
+the ignored `MONITOR_STATE_FILE`.
+
+The Ethereum provider must support WebSocket JSON-RPC, `eth_subscribe`,
+`eth_getBlockByHash`, `eth_getBlockByNumber`, and `eth_getLogs`.
+
+### Slack commands
+
+Mention the bot in a channel, or message it directly:
+
+```text
+status
+watch 0x...
+unwatch 0x...
+list
+block latest
+block 12345678
+tx 0x...
+help
+```
+
+`POST_EVERY_BLOCK=false` is the safe default because posting every Ethereum
+block can be noisy. Wallet activity and warnings are still posted immediately.
+
 
 ### Migrating from 1.x:
 Token amounts are now in **whole** units, by default, which is defined by the number
