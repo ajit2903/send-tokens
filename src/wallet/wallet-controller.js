@@ -71,6 +71,7 @@ class WalletController {
 				status: canonical ? 'confirmed' : 'orphaned',
 			});
 		}
+		this.ledger.updateSyncState(block);
 	}
 
 	async createWithdrawal(input) {

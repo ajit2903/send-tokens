@@ -9,7 +9,7 @@ class WalletLedger {
 		this.file = options.file || null;
 		this.now = options.now || (() => new Date());
 		this.createId = options.createId || (() => crypto.randomBytes(12).toString('hex'));
-		this.state = {version: 1, deposits: [], withdrawals: []};
+		this.state = {version: 1, deposits: [], withdrawals: [], sync: emptySyncState()};
 		this._load();
 	}
 
@@ -19,6 +19,19 @@ class WalletLedger {
 
 	listWithdrawals() {
 		return this.state.withdrawals.map(copyRecord);
+	}
+
+	getSyncState() {
+		return copyRecord(this.state.sync);
+	}
+
+	updateSyncState(block) {
+		this.state.sync = {
+			lastScannedBlock: block.number,
+			lastScannedHash: block.hash,
+		};
+		this._persist();
+		return this.getSyncState();
 	}
 
 	getWithdrawal(id) {
@@ -105,7 +118,7 @@ class WalletLedger {
 		const payload = JSON.parse(fs.readFileSync(this.file, 'utf8'));
 		if (!payload || payload.version !== 1 || !Array.isArray(payload.deposits) || !Array.isArray(payload.withdrawals))
 			throw new Error(`Invalid wallet state file: ${this.file}`);
-		this.state = payload;
+		this.state = Object.assign(payload, {sync: normalizeSyncState(payload.sync)});
 	}
 
 	_persist() {
@@ -117,6 +130,24 @@ class WalletLedger {
 		fs.writeFileSync(temporary, `${JSON.stringify(this.state, null, 2)}\n`, {encoding: 'utf8', mode: 0o600});
 		fs.renameSync(temporary, this.file);
 	}
+}
+
+function emptySyncState() {
+	return {lastScannedBlock: null, lastScannedHash: null};
+}
+
+function normalizeSyncState(value) {
+	if (!value)
+		return emptySyncState();
+	if (value.lastScannedBlock === null && value.lastScannedHash === null)
+		return emptySyncState();
+	if (!Number.isSafeInteger(value.lastScannedBlock) || value.lastScannedBlock < 0 ||
+		typeof value.lastScannedHash !== 'string' || !/^0x[a-f0-9]{64}$/i.test(value.lastScannedHash))
+		throw new Error('Invalid wallet sync cursor.');
+	return {
+		lastScannedBlock: value.lastScannedBlock,
+		lastScannedHash: value.lastScannedHash,
+	};
 }
 
 function depositKey(input) {

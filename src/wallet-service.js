@@ -18,6 +18,7 @@ async function main() {
 
 	const rpc = new JsonRpcSocket(config.ethereumWsUrl);
 	const ledger = new WalletLedger({file: config.walletStateFile});
+	const sync = ledger.getSyncState();
 	const controller = new WalletController({
 		rpc,
 		ledger,
@@ -30,7 +31,12 @@ async function main() {
 	const monitor = new BlockMonitor({
 		rpc,
 		addressStore: new AddressStore({initial: [config.walletFrom]}),
-		maxCatchupBlocks: 50,
+		maxCatchupBlocks: config.walletMaxCatchupBlocks,
+		catchupMode: 'batch',
+		initialLatest: sync.lastScannedBlock === null ? null : {
+			number: sync.lastScannedBlock,
+			hash: sync.lastScannedHash,
+		},
 		onAlert: message => console.log(message),
 	});
 	const server = new WalletApiServer({
@@ -47,10 +53,15 @@ async function main() {
 	monitor.on('warning', err => console.warn(err.message));
 	rpc.on('connected', () => console.log('Ethereum WebSocket connected.'));
 	monitor.start();
+	const pollTimer = setInterval(() => monitor.pollLatest(), config.walletPollIntervalSeconds * 1000);
+	if (pollTimer.unref)
+		pollTimer.unref();
 	const address = await server.start();
 	console.log(`Wallet service listening at ${address}`);
+	console.log(`Wallet deposit pull runs every ${config.walletPollIntervalSeconds} seconds.`);
 
 	const shutdown = async () => {
+		clearInterval(pollTimer);
 		monitor.stop();
 		await server.stop();
 	};

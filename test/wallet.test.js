@@ -25,6 +25,8 @@ describe('Main wallet service', function() {
 		assert.deepEqual(config.walletAllowedChainIds, [11155111]);
 		assert.equal(config.walletFrom, ADDRESS_A);
 		assert.equal(config.walletAssetLimits.native, '1000');
+		assert.equal(config.walletPollIntervalSeconds, 15);
+		assert.equal(config.walletMaxCatchupBlocks, 500);
 		assert.throws(() => loadWalletServiceConfig(Object.assign(baseEnvironment(), {
 			WALLET_ALLOWED_CHAIN_IDS: '1',
 		})), /WALLET_ALLOW_MAINNET/);
@@ -57,6 +59,11 @@ describe('Main wallet service', function() {
 		assert.equal(ledger.createWithdrawal(input).id, first.id);
 		assert.throws(() => ledger.createWithdrawal(Object.assign({}, input, {amountRaw: '11'})), /different withdrawal/);
 		assert.equal(new WalletLedger({file}).listWithdrawals().length, 1);
+		ledger.updateSyncState({number: 100, hash: BLOCK_HASH});
+		assert.deepEqual(new WalletLedger({file}).getSyncState(), {
+			lastScannedBlock: 100,
+			lastScannedHash: BLOCK_HASH,
+		});
 		fs.unlinkSync(file);
 		fs.rmdirSync(directory);
 	});
@@ -97,6 +104,7 @@ describe('Main wallet service', function() {
 		assert.equal(ledger.listDeposits()[0].status, 'pending');
 		await controller.processBlock({number: 101, hash: `0x${'d'.repeat(64)}`, activities: []});
 		assert.equal(ledger.listDeposits()[0].status, 'confirmed');
+		assert.equal(ledger.getSyncState().lastScannedBlock, 101);
 
 		const planned = await controller.createWithdrawal({
 			idempotencyKey: 'customer-order-1', to: ADDRESS_B, amountRaw: '42',

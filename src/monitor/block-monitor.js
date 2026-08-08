@@ -17,12 +17,14 @@ class BlockMonitor extends EventEmitter {
 		this.onAlert = options.onAlert || (() => {});
 		this.postEveryBlock = Boolean(options.postEveryBlock);
 		this.maxCatchupBlocks = options.maxCatchupBlocks || 50;
+		this.catchupMode = options.catchupMode || 'skip';
 		this.chainId = null;
-		this.latest = null;
+		this.latest = options.initialLatest || null;
 		this.subscriptionId = null;
 		this.initializing = false;
 		this.bufferedHeaders = [];
 		this.queue = Promise.resolve();
+		this.pollPending = false;
 		this.connectionGeneration = 0;
 		this.started = false;
 	}
@@ -59,6 +61,28 @@ class BlockMonitor extends EventEmitter {
 	setPostEveryBlock(enabled) {
 		this.postEveryBlock = Boolean(enabled);
 		return this.postEveryBlock;
+	}
+
+	pollLatest() {
+		if (!this.started || !this.rpc.isConnected())
+			return Promise.resolve(false);
+		if (this.pollPending)
+			return Promise.resolve(false);
+		this.pollPending = true;
+		let processed = false;
+		return this._enqueue(async () => {
+			const block = await this.rpc.request('eth_getBlockByNumber', ['latest', true]);
+			if (block) {
+				await this._processBlock(block);
+				processed = true;
+			}
+		}).then(() => {
+			this.pollPending = false;
+			return processed;
+		}, err => {
+			this.pollPending = false;
+			throw err;
+		});
 	}
 
 	async getBlock(reference='latest') {
@@ -151,6 +175,7 @@ class BlockMonitor extends EventEmitter {
 				this.emit('warning', err);
 				return this._alert(`:warning: Ethereum monitor error: ${err.message}`);
 			});
+		return this.queue;
 	}
 
 	async _processBlock(block) {
@@ -161,6 +186,16 @@ class BlockMonitor extends EventEmitter {
 		if (this.latest && number > this.latest.number + 1) {
 			const missing = number - this.latest.number - 1;
 			if (missing > this.maxCatchupBlocks) {
+				if (this.catchupMode === 'batch') {
+					const batchEnd = this.latest.number + this.maxCatchupBlocks;
+					await this._alert(`:hourglass_flowing_sand: Ethereum monitor is catching up through block #${batchEnd}; ${missing - this.maxCatchupBlocks} blocks remain before the latest block.`);
+					for (let current = this.latest.number + 1; current <= batchEnd; current++) {
+						const catchup = await this.rpc.request('eth_getBlockByNumber', [numberToHex(current), true]);
+						if (catchup)
+							await this._acceptBlock(catchup);
+					}
+					return;
+				}
 				await this._alert(`:warning: Ethereum monitor skipped ${missing} blocks; catch-up limit is ${this.maxCatchupBlocks}.`);
 			} else {
 				for (let current = this.latest.number + 1; current < number; current++) {

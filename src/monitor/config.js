@@ -81,6 +81,8 @@ function loadWalletServiceConfig(env) {
 		walletPort: parsePositiveInteger(env.WALLET_PORT, 8788),
 		walletStateFile: path.resolve(env.WALLET_STATE_FILE || '.send-tokens-wallet.json'),
 		walletConfirmations: parsePositiveInteger(env.WALLET_CONFIRMATIONS, 12),
+		walletPollIntervalSeconds: parsePositiveInteger(env.WALLET_POLL_INTERVAL_SECONDS, 15),
+		walletMaxCatchupBlocks: parsePositiveInteger(env.WALLET_MAX_CATCHUP_BLOCKS, 500),
 		walletAllowedChainIds: parsePositiveIntegerList(env.WALLET_ALLOWED_CHAIN_IDS || '11155111'),
 		walletAllowMainnet: parseBoolean(env.WALLET_ALLOW_MAINNET),
 		walletWithdrawalAllowlist: splitList(env.WALLET_WITHDRAWAL_ALLOWLIST).map(normalizeAddress),

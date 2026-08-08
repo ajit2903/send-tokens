@@ -119,6 +119,53 @@ describe('Slack block monitor', function() {
 		assert.equal((alerts[0].match(/ERC-20 incoming/g) || []).length, 1);
 	});
 
+	it('polls latest blocks and catches up in bounded batches', async function() {
+		const blocks = [1, 2, 3, 4, 5].map(number => ({
+			number: `0x${number.toString(16)}`,
+			hash: `0x${number.toString(16).padStart(64, '0')}`,
+			parentHash: `0x${Math.max(number - 1, 0).toString(16).padStart(64, '0')}`,
+			transactions: [],
+		}));
+		const rpc = new FakeRpc(async (method, params) => {
+			if (method !== 'eth_getBlockByNumber')
+				throw new Error(`Unexpected RPC method: ${method}`);
+			if (params[0] === 'latest')
+				return blocks[4];
+			return blocks[Number.parseInt(params[0], 16) - 1];
+		});
+		const monitor = new BlockMonitor({
+			rpc,
+			addressStore: new AddressStore(),
+			maxCatchupBlocks: 2,
+			catchupMode: 'batch',
+			initialLatest: {number: 1, hash: blocks[0].hash},
+		});
+		const accepted = [];
+		monitor.on('block', block => accepted.push(block.number));
+		monitor.started = true;
+
+		assert.equal(await monitor.pollLatest(), true);
+		assert.deepEqual(accepted, [2, 3]);
+		assert.equal(await monitor.pollLatest(), true);
+		assert.deepEqual(accepted, [2, 3, 4, 5]);
+	});
+
+	it('does not overlap timed latest-block polls', async function() {
+		let release;
+		const wait = new Promise(resolve => { release = resolve; });
+		const rpc = new FakeRpc(async () => {
+			await wait;
+			return null;
+		});
+		const monitor = new BlockMonitor({rpc, addressStore: new AddressStore()});
+		monitor.started = true;
+
+		const first = monitor.pollLatest();
+		assert.equal(await monitor.pollLatest(), false);
+		release();
+		assert.equal(await first, false);
+	});
+
 	it('handles Slack commands and mention text', async function() {
 		const store = new AddressStore();
 		const monitor = {

@@ -160,6 +160,8 @@ WALLET_HOST=127.0.0.1
 WALLET_PORT=8788
 WALLET_STATE_FILE=.send-tokens-wallet.json
 WALLET_CONFIRMATIONS=12
+WALLET_POLL_INTERVAL_SECONDS=15
+WALLET_MAX_CATCHUP_BLOCKS=500
 WALLET_ALLOWED_CHAIN_IDS=11155111
 WALLET_ALLOW_MAINNET=false
 WALLET_WITHDRAWAL_ALLOWLIST=0xApprovedDestination
@@ -176,8 +178,11 @@ npm run wallet
 ```
 
 The API binds to loopback and requires `Authorization: Bearer <token>` on every
-request. Deposits move from `pending` to `confirmed` only after the configured
-confirmation depth and a canonical successful receipt check:
+request. In addition to the live WebSocket subscription, the service pulls the
+latest block every `WALLET_POLL_INTERVAL_SECONDS`. Its persisted scan cursor
+resumes missed blocks after a restart in batches of `WALLET_MAX_CATCHUP_BLOCKS`.
+Deposits are idempotent and move from `pending` to `confirmed` only after the
+configured confirmation depth and a canonical successful receipt check:
 
 ```bash
 curl -H "Authorization: Bearer $WALLET_OPERATOR_TOKEN" \
