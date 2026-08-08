@@ -10,6 +10,10 @@ const {SlackSocketClient} = require('./monitor/slack-socket-client');
 
 async function main() {
 	const config = loadConfig();
+	if (process.argv.includes('--check')) {
+		console.log('Monitor configuration is valid.');
+		return;
+	}
 	const addressStore = new AddressStore({
 		file: config.stateFile,
 		initial: config.watchAddresses,

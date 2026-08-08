@@ -7,6 +7,7 @@ const path = require('path');
 const EventEmitter = require('events');
 const {AddressStore, addressTopic} = require('../src/monitor/address-store');
 const {BlockMonitor} = require('../src/monitor/block-monitor');
+const {loadConfig, loadDotEnv} = require('../src/monitor/config');
 const {JsonRpcSocket} = require('../src/monitor/json-rpc-socket');
 const {SlackCommandHandler, stripMentions} = require('../src/monitor/slack-command-handler');
 const {SlackSocketClient} = require('../src/monitor/slack-socket-client');
@@ -18,6 +19,25 @@ const TOKEN = '0x3333333333333333333333333333333333333333';
 const HASH = `0x${'a'.repeat(64)}`;
 
 describe('Slack block monitor', function() {
+	it('loads monitor configuration from a dotenv file without overriding the process environment', function() {
+		const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'send-tokens-config-'));
+		const file = path.join(directory, '.env');
+		fs.writeFileSync(file, [
+			'SLACK_APP_TOKEN=xapp-from-file',
+			'SLACK_BOT_TOKEN="xoxb-from-file"',
+			'ETHEREUM_WS_URL=wss://example.test/key',
+			'POST_EVERY_BLOCK=true # optional comment',
+		].join('\n'));
+		const env = loadDotEnv(file, {SLACK_BOT_TOKEN: 'xoxb-from-process'});
+		const config = loadConfig(env);
+		assert.equal(config.slackAppToken, 'xapp-from-file');
+		assert.equal(config.slackBotToken, 'xoxb-from-process');
+		assert.equal(config.ethereumWsUrl, 'wss://example.test/key');
+		assert.equal(config.postEveryBlock, true);
+		fs.unlinkSync(file);
+		fs.rmdirSync(directory);
+	});
+
 	it('normalizes and persists watched addresses', function() {
 		const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'send-tokens-monitor-'));
 		const file = path.join(directory, 'state.json');

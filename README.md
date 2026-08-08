@@ -35,13 +35,12 @@ It can:
 3. Invite the installed app to the Slack channel that will receive alerts.
 4. Copy `.env.example` to `.env` and fill in the app token, bot token, and an
    Ethereum WebSocket provider URL. Never commit `.env`.
-5. Load the environment and start the monitor:
+5. Validate the configuration and start the monitor. The monitor loads `.env`
+   automatically; existing process environment variables take precedence:
 
 ```bash
 npm install
-set -a
-. ./.env
-set +a
+npm run monitor:check
 npm run monitor
 ```
 
