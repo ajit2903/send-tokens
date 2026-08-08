@@ -22,6 +22,8 @@ class SlackCommandHandler {
 		case 'list':
 		case 'watches':
 			return formatWatches(this.addressStore.list());
+		case 'blocks':
+			return this._blocks(args[0]);
 		case 'block':
 			return formatBlock(await this.monitor.getBlock(args[0] || 'latest'));
 		case 'tx':
@@ -47,6 +49,15 @@ class SlackCommandHandler {
 		const changed = this.addressStore.remove(address);
 		return changed ? `Stopped watching \`${address.toLowerCase()}\`.` : `Address was not being watched: \`${address.toLowerCase()}\`.`;
 	}
+
+	_blocks(value) {
+		if (!value)
+			return `All-block feed is *${this.monitor.status().postEveryBlock ? 'on' : 'off'}*.`;
+		if (!['on', 'off'].includes(value.toLowerCase()))
+			throw new Error('Usage: `blocks on|off`');
+		const enabled = this.monitor.setPostEveryBlock(value.toLowerCase() === 'on');
+		return `All-block feed is now *${enabled ? 'on' : 'off'}* for this monitor process.`;
+	}
 }
 
 function stripMentions(text) {
@@ -60,6 +71,7 @@ function helpText() {
 		'• `watch <address>` — alert on native and ERC-20 activity',
 		'• `unwatch <address>` — remove a watched address',
 		'• `list` — show watched addresses',
+		'• `blocks on|off` — enable or disable one Slack message per block',
 		'• `block [latest|number|hash]` — inspect a block',
 		'• `tx <hash>` — inspect transaction status and confirmations',
 		'• `help` — show these commands',
@@ -73,6 +85,7 @@ function formatStatus(status) {
 		`• Socket: ${connection}`,
 		`• Chain ID: ${status.chainId === null ? 'unknown' : status.chainId}`,
 		`• Latest block: ${status.latestBlock === null ? 'waiting' : `#${status.latestBlock}`}`,
+		`• All-block feed: ${status.postEveryBlock ? 'on' : 'off'}`,
 		`• Watched addresses: ${status.watchAddresses.length}`,
 	].join('\n');
 }

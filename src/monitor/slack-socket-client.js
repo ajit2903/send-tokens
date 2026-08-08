@@ -118,6 +118,8 @@ class SlackSocketClient extends EventEmitter {
 			this.socket.send(JSON.stringify({envelope_id: envelope.envelope_id}));
 		if (envelope.type === 'events_api' && envelope.payload && envelope.payload.event)
 			this.emit('event', envelope.payload.event, envelope.payload);
+		if (envelope.type === 'slash_commands' && envelope.payload)
+			this.emit('slash_command', envelope.payload);
 		if (envelope.type === 'disconnect' && envelope.reason !== 'warning' && this.socket)
 			this.socket.close();
 	}

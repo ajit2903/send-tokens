@@ -65,6 +65,20 @@ async function main() {
 			await slack.postMessage(event.channel, `:warning: ${err.message}`, event.thread_ts || event.ts);
 		}
 	});
+	slack.on('slash_command', async payload => {
+		if (payload.command !== '/eth-monitor')
+			return;
+		if (!alertChannel) {
+			alertChannel = payload.channel_id;
+			console.log(`Using Slack channel ${alertChannel} for Ethereum alerts.`);
+		}
+		try {
+			const response = await commands.handle(payload.text);
+			await slack.postMessage(payload.channel_id, response);
+		} catch (err) {
+			await slack.postMessage(payload.channel_id, `:warning: ${err.message}`);
+		}
+	});
 
 	const shutdown = () => {
 		monitor.stop();

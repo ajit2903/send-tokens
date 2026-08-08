@@ -51,8 +51,14 @@ class BlockMonitor extends EventEmitter {
 			chainId: this.chainId,
 			latestBlock: this.latest ? this.latest.number : null,
 			latestHash: this.latest ? this.latest.hash : null,
+			postEveryBlock: this.postEveryBlock,
 			watchAddresses: this.addressStore.list(),
 		};
+	}
+
+	setPostEveryBlock(enabled) {
+		this.postEveryBlock = Boolean(enabled);
+		return this.postEveryBlock;
 	}
 
 	async getBlock(reference='latest') {

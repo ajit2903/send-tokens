@@ -30,7 +30,8 @@ It can:
 ### Slack setup
 
 1. Create a Slack app from `slack-app-manifest.yml` and install it to the
-   workspace.
+   workspace. If the app already exists, update its manifest so the
+   `/eth-monitor` command and `commands` scope are installed.
 2. Create an app-level token with the `connections:write` scope.
 3. Invite the installed app to the Slack channel that will receive alerts.
 4. Copy `.env.example` to `.env` and fill in the app token, bot token, and an
@@ -55,10 +56,13 @@ The Ethereum provider must support WebSocket JSON-RPC, `eth_subscribe`,
 
 ### Slack commands
 
-Mention the bot in a channel, or message it directly:
+Run `/eth-monitor <command>`, mention the bot in a channel, or message it
+directly:
 
 ```text
 status
+blocks on
+blocks off
 watch 0x...
 unwatch 0x...
 list
@@ -69,7 +73,9 @@ help
 ```
 
 `POST_EVERY_BLOCK=false` is the safe default because posting every Ethereum
-block can be noisy. Wallet activity and warnings are still posted immediately.
+block can be noisy. Use `/eth-monitor blocks on` to enable the live all-block
+feed for the current monitor process and `/eth-monitor blocks off` to disable
+it. Wallet activity and warnings are still posted immediately.
 
 
 ### Migrating from 1.x:

@@ -102,17 +102,26 @@ describe('Slack block monitor', function() {
 	it('handles Slack commands and mention text', async function() {
 		const store = new AddressStore();
 		const monitor = {
+			postEveryBlock: false,
 			status: () => ({
 				connected: true,
 				chainId: 1,
 				latestBlock: 123,
+				postEveryBlock: monitor.postEveryBlock,
 				watchAddresses: store.list(),
 			}),
+			setPostEveryBlock: enabled => {
+				monitor.postEveryBlock = enabled;
+				return enabled;
+			},
 		};
 		const commands = new SlackCommandHandler({monitor, addressStore: store});
 		assert.equal(stripMentions(`<@U123> watch ${ADDRESS_A}`).trim(), `watch ${ADDRESS_A}`);
 		assertMatches(await commands.handle(`watch ${ADDRESS_A}`), /Watching/);
 		assertMatches(await commands.handle('status'), /Chain ID: 1/);
+		assertMatches(await commands.handle('blocks on'), /now \*on\*/);
+		assert.equal(monitor.postEveryBlock, true);
+		assertMatches(await commands.handle('blocks'), /is \*on\*/);
 		assertMatches(await commands.handle('list'), new RegExp(ADDRESS_A));
 		assertMatches(await commands.handle(`unwatch ${ADDRESS_A}`), /Stopped watching/);
 	});
@@ -139,6 +148,31 @@ describe('Slack block monitor', function() {
 			type: 'events_api',
 			envelope_id: 'envelope-1',
 			payload: {event: {type: 'app_mention'}},
+		}));
+	});
+
+	it('acknowledges and emits Slack slash commands', function(done) {
+		class FakeWebSocket {}
+		FakeWebSocket.OPEN = 1;
+		const sent = [];
+		const client = new SlackSocketClient({
+			appToken: 'xapp-test',
+			botToken: 'xoxb-test',
+			WebSocket: FakeWebSocket,
+		});
+		client.socket = {
+			readyState: FakeWebSocket.OPEN,
+			send: payload => sent.push(JSON.parse(payload)),
+		};
+		client.once('slash_command', payload => {
+			assert.deepEqual(sent, [{envelope_id: 'envelope-command'}]);
+			assert.equal(payload.command, '/eth-monitor');
+			done();
+		});
+		client._handleMessage(JSON.stringify({
+			type: 'slash_commands',
+			envelope_id: 'envelope-command',
+			payload: {command: '/eth-monitor', text: 'status'},
 		}));
 	});
 

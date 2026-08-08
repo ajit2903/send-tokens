@@ -4,6 +4,11 @@ display_information:
   name: Ethereum Block Monitor
   description: Monitor Ethereum blocks and wallet activity from Slack.
 features:
+  slash_commands:
+    - command: /eth-monitor
+      description: Control the Ethereum block monitor.
+      usage_hint: status | blocks on|off | block [number] | tx <hash> | watch <address> | list
+      should_escape: false
   app_home:
     messages_tab_enabled: true
     messages_tab_read_only_enabled: false
@@ -15,6 +20,7 @@ oauth_config:
     bot:
       - app_mentions:read
       - chat:write
+      - commands
       - im:history
 settings:
   event_subscriptions:
