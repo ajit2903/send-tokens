@@ -4,9 +4,10 @@ class SlackCommandHandler {
 	constructor(options) {
 		this.monitor = options.monitor;
 		this.addressStore = options.addressStore;
+		this.transactionControl = options.transactionControl || null;
 	}
 
-	async handle(rawText) {
+	async handle(rawText, context={}) {
 		const text = stripMentions(rawText).trim();
 		const [command='help', ...args] = text.split(/\s+/);
 		switch (command.toLowerCase()) {
@@ -30,6 +31,8 @@ class SlackCommandHandler {
 		case 'transaction':
 			if (!args[0])
 				throw new Error('Usage: `tx <transaction-hash>`');
+			if (this.transactionControl)
+				return this.transactionControl.inspect(args[0], context);
 			return formatTransaction(await this.monitor.getTransaction(args[0]));
 		default:
 			return `Unknown command: \`${command}\`\n\n${helpText()}`;
@@ -73,7 +76,7 @@ function helpText() {
 		'• `list` — show watched addresses',
 		'• `blocks on|off` — enable or disable one Slack message per block',
 		'• `block [latest|number|hash]` — inspect a block',
-		'• `tx <hash>` — inspect transaction status and confirmations',
+		'• `tx <hash>` — open the transaction inspection/control panel',
 		'• `help` — show these commands',
 	].join('\n');
 }

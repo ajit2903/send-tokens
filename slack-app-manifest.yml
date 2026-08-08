@@ -2,7 +2,7 @@ _metadata:
   major_version: 1
 display_information:
   name: Ethereum Block Monitor
-  description: Monitor Ethereum blocks and wallet activity from Slack.
+  description: Monitor Ethereum blocks and safely control owned pending transactions from Slack.
 features:
   slash_commands:
     - command: /eth-monitor
@@ -23,6 +23,8 @@ oauth_config:
       - commands
       - im:history
 settings:
+  interactivity:
+    is_enabled: true
   event_subscriptions:
     bot_events:
       - app_mention

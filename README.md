@@ -15,8 +15,10 @@ For the ether version of this package, check out
 ## Slack Socket Mode Block Monitor
 
 The optional Slack monitor watches Ethereum block headers over WebSocket and
-keeps operational commands inside Slack. It is read-only: it never accepts
-private keys, signs transactions, or sends tokens.
+keeps operational commands inside Slack. It is read-only by default and never
+accepts private keys or mnemonics through Slack. An optional, explicitly gated
+transaction-control panel can ask a signer-capable Ethereum RPC to replace a
+pending transaction owned by its configured account.
 
 It can:
 
@@ -24,7 +26,9 @@ It can:
 - alert on native and ERC20 activity for watched public addresses;
 - catch up after short provider disconnects;
 - warn about chain reorganizations;
-- inspect blocks and transaction confirmations from Slack; and
+- inspect blocks and transaction confirmations from Slack;
+- simulate and review pending transaction speed-up, cancellation, and reroute
+  replacements before a separate confirmation; and
 - optionally post a summary for every block.
 
 ### Slack setup
@@ -71,6 +75,67 @@ block 12345678
 tx 0x...
 help
 ```
+
+`tx <hash>` opens a Block Kit transaction panel. Mined transactions are
+immutable and remain inspection-only. For a pending transaction owned by the
+configured signer, authorized users see **Speed up**, **Reroute**, and
+**Cancel transaction** actions. Every action:
+
+1. reuses the original nonce and raises its fee by at least 12.5%;
+2. estimates gas and simulates the replacement;
+3. creates a five-minute plan bound to the initiating Slack user; and
+4. requires a second **Confirm & broadcast** click.
+
+To enable the panel, set these values in the monitor environment:
+
+```bash
+TRANSACTION_CONTROL_ENABLED=true
+TRANSACTION_CONTROL_FROM=0xYourSignerAddress
+TRANSACTION_CONTROL_SLACK_USERS=U01234567,U07654321
+TRANSACTION_PLAN_TTL_SECONDS=300
+```
+
+The Ethereum RPC must manage `TRANSACTION_CONTROL_FROM` and support
+`eth_sendTransaction`; this process does not accept a raw signing key. Use a
+restricted signer/RPC policy that only permits the intended chain and account.
+Replacement is best-effort: the original can still win the race, and broadcast
+does not mean mined. Inspect both hashes until one is included.
+
+### Browser transaction console
+
+For a full operator page, run the standalone browser console. It does not
+appear inside the Blockscout developer dashboard: that site reports PRO API
+usage and billing, while this service controls your configured signer.
+
+Add these values to the gitignored `.env` file:
+
+```bash
+ETHEREUM_WS_URL=wss://your-signer-capable-ethereum-provider
+TRANSACTION_CONTROL_ENABLED=true
+TRANSACTION_CONTROL_FROM=0xYourSignerAddress
+TRANSACTION_PANEL_TOKEN=a-random-secret-with-at-least-32-characters
+TRANSACTION_PANEL_HOST=127.0.0.1
+TRANSACTION_PANEL_PORT=8787
+```
+
+Generate the operator token locally with `openssl rand -hex 32`, then validate
+and start the console:
+
+```bash
+npm run panel:check
+npm run panel
+```
+
+Open `http://127.0.0.1:8787` and enter the operator token. The page provides
+transaction lookup, pending-state and ownership checks, speed-up, cancellation,
+native-ETH reroute, fee review, simulation, expiring plans, and a typed
+`BROADCAST` confirmation. It binds only to loopback. For remote access, keep
+the application on loopback and place an authenticated TLS reverse proxy in
+front of it.
+
+The Blockscout `web3-dev` skill and a `BLOCKSCOUT_PRO_API_KEY` can enrich future
+read-only explorer views, but they are not a signing mechanism and are not
+required for this transaction console.
 
 `POST_EVERY_BLOCK=false` is the safe default because posting every Ethereum
 block can be noisy. Use `/eth-monitor blocks on` to enable the live all-block

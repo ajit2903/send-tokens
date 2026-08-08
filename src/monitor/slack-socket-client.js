@@ -37,11 +37,18 @@ class SlackSocketClient extends EventEmitter {
 		return Boolean(this.socket && this.socket.readyState === this.WebSocket.OPEN);
 	}
 
-	async postMessage(channel, text, threadTs=null) {
-		const body = {channel, text, unfurl_links: false, unfurl_media: false};
+	async postMessage(channel, message, threadTs=null) {
+		const body = typeof message === 'string' ? {text: message} : Object.assign({}, message);
+		body.channel = channel;
+		body.unfurl_links = false;
+		body.unfurl_media = false;
 		if (threadTs)
 			body.thread_ts = threadTs;
 		return this.apiCall('chat.postMessage', body, this.botToken);
+	}
+
+	openView(triggerId, view) {
+		return this.apiCall('views.open', {trigger_id: triggerId, view}, this.botToken);
 	}
 
 	apiCall(method, body={}, token=this.botToken) {
@@ -120,6 +127,8 @@ class SlackSocketClient extends EventEmitter {
 			this.emit('event', envelope.payload.event, envelope.payload);
 		if (envelope.type === 'slash_commands' && envelope.payload)
 			this.emit('slash_command', envelope.payload);
+		if (envelope.type === 'interactive' && envelope.payload)
+			this.emit('interactive', envelope.payload);
 		if (envelope.type === 'disconnect' && envelope.reason !== 'warning' && this.socket)
 			this.socket.close();
 	}
