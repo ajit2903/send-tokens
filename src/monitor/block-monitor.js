@@ -225,6 +225,7 @@ class BlockMonitor extends EventEmitter {
 				type: 'erc20',
 				direction: watched.has(to) ? 'in' : 'out',
 				hash: log.transactionHash,
+				logIndex: log.logIndex,
 				from,
 				to,
 				token: normalizeAddress(log.address),

@@ -3,3 +3,5 @@
 .env
 .send-tokens-monitor.json
 .send-tokens-monitor.json.*.tmp
+.send-tokens-wallet.json
+.send-tokens-wallet.json.*.tmp

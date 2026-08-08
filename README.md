@@ -137,6 +137,84 @@ The Blockscout `web3-dev` skill and a `BLOCKSCOUT_PRO_API_KEY` can enrich future
 read-only explorer views, but they are not a signing mechanism and are not
 required for this transaction console.
 
+### Main-wallet deposit and withdrawal service
+
+The optional wallet service tracks confirmed native-ETH and ERC-20 deposits to
+one wallet and provides a guarded API for native-ETH and ERC-20 withdrawals.
+It is testnet-first and is not a replacement for a production custody platform,
+double-entry customer ledger, HSM, policy engine, or independent security
+review.
+
+The service never accepts a raw private key. Its Ethereum WebSocket RPC must
+expose `WALLET_FROM` through `eth_accounts` and sign `eth_sendTransaction`
+requests. Start with a dedicated Sepolia wallet that you control. Do not use a
+third-party builder, exchange, or contract address as `WALLET_FROM`.
+
+Configure the gitignored `.env` file:
+
+```bash
+ETHEREUM_WS_URL=wss://your-sepolia-signer-capable-provider
+WALLET_FROM=0xYourDedicatedSepoliaWallet
+WALLET_OPERATOR_TOKEN=a-random-secret-with-at-least-32-characters
+WALLET_HOST=127.0.0.1
+WALLET_PORT=8788
+WALLET_STATE_FILE=.send-tokens-wallet.json
+WALLET_CONFIRMATIONS=12
+WALLET_ALLOWED_CHAIN_IDS=11155111
+WALLET_ALLOW_MAINNET=false
+WALLET_WITHDRAWAL_ALLOWLIST=0xApprovedDestination
+WALLET_ASSET_LIMITS=native:10000000000000000,0xTokenAddress:1000000
+```
+
+Limits and API amounts use integer raw units: wei for native ETH and the
+token's smallest unit for ERC-20 assets. Generate the operator token locally
+with `openssl rand -hex 32`, then validate and start:
+
+```bash
+npm run wallet:check
+npm run wallet
+```
+
+The API binds to loopback and requires `Authorization: Bearer <token>` on every
+request. Deposits move from `pending` to `confirmed` only after the configured
+confirmation depth and a canonical successful receipt check:
+
+```bash
+curl -H "Authorization: Bearer $WALLET_OPERATOR_TOKEN" \
+  http://127.0.0.1:8788/api/deposits
+```
+
+Creating a withdrawal only produces a durable plan. `Idempotency-Key` prevents
+the same customer operation from being created twice, destinations must be
+allowlisted, and the amount must be within its asset limit:
+
+```bash
+curl -X POST \
+  -H "Authorization: Bearer $WALLET_OPERATOR_TOKEN" \
+  -H "Idempotency-Key: customer-order-1234" \
+  -H "Content-Type: application/json" \
+  -d '{"to":"0xApprovedDestination","amountRaw":"1000000000000000"}' \
+  http://127.0.0.1:8788/api/withdrawals
+```
+
+For an ERC-20 withdrawal, add `"token":"0xTokenAddress"`. Review the returned
+transaction, then explicitly broadcast the 24-character withdrawal ID:
+
+```bash
+curl -X POST \
+  -H "Authorization: Bearer $WALLET_OPERATOR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"confirmation":"BROADCAST"}' \
+  http://127.0.0.1:8788/api/withdrawals/0123456789abcdef01234567/broadcast
+```
+
+The state file is written atomically with owner-only permissions. Back it up
+securely, reconcile `broadcasting` or `failed` withdrawals manually before any
+retry, and never use this service with real funds until operational controls,
+monitoring, backups, HSM-backed signing, and an external security review are in
+place. Ethereum mainnet is rejected unless chain ID `1` is explicitly listed
+and `WALLET_ALLOW_MAINNET=true` is also set.
+
 `POST_EVERY_BLOCK=false` is the safe default because posting every Ethereum
 block can be noisy. Use `/eth-monitor blocks on` to enable the live all-block
 feed for the current monitor process and `/eth-monitor blocks off` to disable

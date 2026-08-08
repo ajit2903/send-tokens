@@ -71,6 +71,43 @@ function loadTransactionPanelConfig(env) {
 	return config;
 }
 
+function loadWalletServiceConfig(env) {
+	env = env || loadDotEnv();
+	const config = {
+		ethereumWsUrl: env.ETHEREUM_WS_URL,
+		walletFrom: emptyToNull(env.WALLET_FROM),
+		walletOperatorToken: emptyToNull(env.WALLET_OPERATOR_TOKEN),
+		walletHost: emptyToNull(env.WALLET_HOST) || '127.0.0.1',
+		walletPort: parsePositiveInteger(env.WALLET_PORT, 8788),
+		walletStateFile: path.resolve(env.WALLET_STATE_FILE || '.send-tokens-wallet.json'),
+		walletConfirmations: parsePositiveInteger(env.WALLET_CONFIRMATIONS, 12),
+		walletAllowedChainIds: parsePositiveIntegerList(env.WALLET_ALLOWED_CHAIN_IDS || '11155111'),
+		walletAllowMainnet: parseBoolean(env.WALLET_ALLOW_MAINNET),
+		walletWithdrawalAllowlist: splitList(env.WALLET_WITHDRAWAL_ALLOWLIST).map(normalizeAddress),
+		walletAssetLimits: parseAssetLimits(env.WALLET_ASSET_LIMITS),
+	};
+	if (!config.ethereumWsUrl || !/^wss?:\/\//i.test(config.ethereumWsUrl))
+		throw new Error('ETHEREUM_WS_URL must be a ws:// or wss:// Ethereum endpoint.');
+	if (!config.walletFrom || !/^0x[a-f0-9]{40}$/i.test(config.walletFrom))
+		throw new Error('WALLET_FROM must be a valid Ethereum address.');
+	config.walletFrom = normalizeAddress(config.walletFrom);
+	if (!config.walletOperatorToken || config.walletOperatorToken.length < 32)
+		throw new Error('WALLET_OPERATOR_TOKEN must contain at least 32 characters.');
+	if (!['127.0.0.1', '::1', 'localhost'].includes(config.walletHost))
+		throw new Error('WALLET_HOST must be loopback-only. Put an authenticated TLS reverse proxy in front for remote access.');
+	if (config.walletPort > 65535)
+		throw new Error('WALLET_PORT must be between 1 and 65535.');
+	if (!config.walletAllowedChainIds.length)
+		throw new Error('WALLET_ALLOWED_CHAIN_IDS must contain at least one positive chain ID.');
+	if (config.walletAllowedChainIds.includes(1) && !config.walletAllowMainnet)
+		throw new Error('WALLET_ALLOW_MAINNET=true is required when WALLET_ALLOWED_CHAIN_IDS includes Ethereum mainnet (1).');
+	if (!config.walletWithdrawalAllowlist.length)
+		throw new Error('WALLET_WITHDRAWAL_ALLOWLIST must contain at least one approved destination.');
+	if (!Object.keys(config.walletAssetLimits).length)
+		throw new Error('WALLET_ASSET_LIMITS must define a positive raw-unit limit for native ETH or an ERC-20 address.');
+	return config;
+}
+
 function loadDotEnv(file=path.resolve('.env'), env=process.env) {
 	let contents;
 	try {
@@ -126,11 +163,45 @@ function parsePositiveInteger(value, fallback) {
 	return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
 }
 
+function parsePositiveIntegerList(value) {
+	return splitList(value).map(item => {
+		const parsed = Number.parseInt(item, 10);
+		if (!Number.isSafeInteger(parsed) || parsed <= 0 || String(parsed) !== item)
+			throw new Error(`Invalid positive integer: ${item}`);
+		return parsed;
+	});
+}
+
+function parseAssetLimits(value) {
+	const limits = {};
+	for (const item of splitList(value)) {
+		const separator = item.lastIndexOf(':');
+		if (separator <= 0)
+			throw new Error(`Invalid wallet asset limit: ${item}`);
+		const rawAsset = item.slice(0, separator).trim();
+		const rawLimit = item.slice(separator + 1).trim();
+		const asset = rawAsset.toLowerCase() === 'native' ? 'native' : normalizeAddress(rawAsset);
+		if (!/^\d+$/.test(rawLimit) || BigInt(rawLimit) <= 0n)
+			throw new Error(`Wallet asset limit must be a positive integer: ${item}`);
+		limits[asset] = rawLimit;
+	}
+	return limits;
+}
+
+function normalizeAddress(value) {
+	if (typeof value !== 'string' || !/^0x[a-f0-9]{40}$/i.test(value.trim()))
+		throw new Error(`Invalid Ethereum address: ${value}`);
+	return value.trim().toLowerCase();
+}
+
 module.exports = {
 	loadDotEnv,
 	loadConfig,
 	loadTransactionPanelConfig,
+	loadWalletServiceConfig,
+	parseAssetLimits,
 	parseBoolean,
 	parsePositiveInteger,
+	parsePositiveIntegerList,
 	splitList,
 };
